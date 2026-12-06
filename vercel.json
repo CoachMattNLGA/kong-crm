@@ -9,6 +9,8 @@
     { "source": "/portal/(.*)", "destination": "/portal.html" },
     { "source": "/kiosk", "destination": "/kiosk.html" },
     { "source": "/kiosk/(.*)", "destination": "/kiosk.html" },
+    { "source": "/billing-return", "destination": "/billing-return.html" },
+    { "source": "/billing-return/(.*)", "destination": "/billing-return.html" },
     { "source": "/(.*)", "destination": "/index.html" }
   ]
 }
