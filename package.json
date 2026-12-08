@@ -4,7 +4,8 @@
   "description": "KONG CRM — No Limits Grappling Academy",
   "scripts": {
     "start": "http-server . -p 8080 -o --cors",
-    "dev": "http-server . -p 8080 -o --cors"
+    "dev": "http-server . -p 8080 -o --cors",
+    "test": "node --test tests/*.test.js"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.45.0",

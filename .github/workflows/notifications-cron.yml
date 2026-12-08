@@ -1,0 +1,42 @@
+name: Dispatch Push Notifications
+
+on:
+  schedule:
+    # Runs every hour at :05 UTC. Postgres RPCs enforce >= 9 AM in gym_timezone
+    # across EST/EDT Daylight Saving Time and deduplicate via notification_deliveries.
+    - cron: '5 * * * *'
+  workflow_dispatch: {}
+
+permissions: {}
+
+concurrency:
+  group: kong-cron-notifications
+  cancel-in-progress: false
+
+jobs:
+  dispatch-notifications:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Invoke cron notification dispatcher
+        env:
+          KONG_API_BASE_URL: ${{ secrets.KONG_API_BASE_URL }}
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+        run: |
+          set -euo pipefail
+          if [ -z "$KONG_API_BASE_URL" ] || [ -z "$CRON_SECRET" ]; then
+            echo "Missing KONG_API_BASE_URL or CRON_SECRET repository secret." >&2
+            exit 1
+          fi
+          base_url="${KONG_API_BASE_URL%/}"
+          response_file="$(mktemp)"
+          status_code="$(curl -sS -o "$response_file" -w "%{http_code}" \
+            --max-time 30 \
+            -X POST "${base_url}/api/cron-notifications" \
+            -H "Authorization: Bearer ${CRON_SECRET}" \
+            -H "Content-Type: application/json" \
+            -d '{}')"
+          echo "HTTP ${status_code}: $(cat "$response_file")"
+          if [ "$status_code" -lt 200 ] || [ "$status_code" -ge 300 ]; then
+            exit 1
+          fi
