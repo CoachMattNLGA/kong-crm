@@ -322,13 +322,14 @@
             <div></div><button class="btn btn-p btn-sm" id="btn-add-comp">+ Add Result</button>
           </div>
           <div class="tbl">
-            <div class="th-row ct6">
+            <div class="th-row ct7">
               <div class="th">Event</div>
               <div class="th">Athlete</div>
               <div class="th">Division</div>
               <div class="th">Date</div>
               <div class="th">Result</div>
               <div class="th">Place</div>
+              <div class="th"></div>
             </div>
             <div id="comp-list"></div>
           </div>
@@ -664,7 +665,7 @@
 
   <div id="comp-modal" class="modal-ov" style="display:none">
     <div class="modal">
-      <div class="modal-t">Add Competition Result</div>
+      <div class="modal-t" id="comp-modal-title">Add Competition Result</div>
       <div class="fg"><label class="fl">Event Name</label><input class="fi" id="c-event"
           placeholder="e.g. Grappling Industries"></div>
       <div class="fr2">
@@ -673,7 +674,9 @@
       </div>
       <div class="fr2">
         <div class="fg"><label class="fl">Division</label><input class="fi" id="c-div"
-            placeholder="e.g. Purple / -76kg"></div>
+            list="comp-division-suggestions"
+            placeholder="e.g. Adult NOGI / Male / M50 / Intermediate / Under 210lbs">
+          <datalist id="comp-division-suggestions"></datalist></div>
         <div class="fg"><label class="fl">Place</label><select class="fi" id="c-place">
             <option value="1">1st — Gold</option>
             <option value="2">2nd — Silver</option>

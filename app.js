@@ -47,6 +47,18 @@ const SKILLS = [
 
 const INACTIVE_REASONS = ['Injury', 'Moved away', 'Quit', 'School', 'Sports Season'];
 
+const STANDARD_COMP_DIVISIONS = [
+  'Adult NOGI / Male / M50 / Intermediate / Under 210lbs',
+  'Adult NOGI / Male / Intermediate / Under 210lbs',
+  'Adult GI / Male / Beginner / Under 170lbs',
+  'Adult NOGI / Male / Beginner / Under 170lbs',
+  'Adult GI / Male / Intermediate / Under 185lbs',
+  'Adult NOGI / Male / Intermediate / Under 185lbs',
+  'Adult GI / Female / Beginner / Under 135lbs',
+  'Adult NOGI / Female / Intermediate / Under 135lbs',
+  'Teen GI / Male / Beginner / 147-160lbs',
+];
+
 // ── STATE ──────────────────────────────────────────────
 let athletes = [];
 let comps = [];
@@ -58,13 +70,15 @@ let pendingBelt = null;
 let curFilter = 'all';
 let pendingInactiveId = null;
 let pendingReactivateId = null;
+let editingCompId = null;
 
 // ── HELPERS ────────────────────────────────────────────
 function newUUID() { return crypto.randomUUID(); }
 function nowId() { return Date.now(); }
 function todayISO() { return new Date().toISOString().split('T')[0]; }
 function todayStr() { return new Date().toLocaleDateString('en-US', { month: 'short', year: 'numeric' }); }
-function esc(s) { return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
+function esc(s) { return String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
+function escAttr(s) { return esc(s).replace(/"/g, '&quot;'); }
 function col(i) { return AVATAR_COLORS[i % AVATAR_COLORS.length]; }
 function initials(a) { return (a.first[0] + a.last[0]).toUpperCase(); }
 function beltIdx(b) { return BELT_MAP[b] || 0; }
@@ -455,13 +469,16 @@ function renderComp() {
     const matchRec = (c.matchesWon || c.matchesLost)
       ? `<span style="font-size:11px;color:var(--text3)">${c.matchesWon}-${c.matchesLost}</span>`
       : '';
-    el.innerHTML += `<div class="td-row ct6">
-      <div class="td" style="font-size:12px">${c.event}</div>
-      <div class="td" style="font-size:12px">${a ? a.first + ' ' + a.last : '?'}</div>
-      <div class="td tdm">${c.div}</div>
-      <div class="td tdm">${fmtDate(c.date)}</div>
+    el.innerHTML += `<div class="td-row ct7">
+      <div class="td" style="font-size:12px">${esc(c.event)}</div>
+      <div class="td" style="font-size:12px">${esc(a ? a.first + ' ' + a.last : '?')}</div>
+      <div class="td tdm">${esc(c.div)}</div>
+      <div class="td tdm">${esc(fmtDate(c.date))}</div>
       <div class="td"><span class="rb ${cls}">${lbl}</span> ${matchRec}</div>
-      <div class="td tdm">${placeText}</div>
+      <div class="td tdm">${esc(placeText)}</div>
+      <div class="td" style="text-align:right">
+        <button class="btn btn-sm btn-ghost" data-edit-comp="${escAttr(c.id)}">Edit</button>
+      </div>
     </div>`;
   });
 }
@@ -635,14 +652,15 @@ function renderProfile() {
     cpEl.innerHTML += `<div class="cr">
       <div class="cri ${cls}">${ico}</div>
       <div style="flex:1">
-        <div style="font-weight:600;font-size:12px">${c.event}</div>
-        <div style="font-size:11px;color:var(--text3)">${c.div}</div>
+        <div style="font-weight:600;font-size:12px">${esc(c.event)}</div>
+        <div style="font-size:11px;color:var(--text3)">${esc(c.div)}</div>
       </div>
       <div style="text-align:right">
         <div style="font-family:'Bebas Neue',sans-serif;font-size:14px">${lbl}</div>
         ${matchRec ? `<div style="font-size:11px;font-weight:600;color:var(--text2)">${matchRec}</div>` : ''}
-        <div style="font-size:10px;color:var(--text3)">${fmtDate(c.date)}</div>
+        <div style="font-size:10px;color:var(--text3)">${esc(fmtDate(c.date))}</div>
       </div>
+      <button class="btn btn-sm btn-ghost" data-edit-comp="${escAttr(c.id)}" style="margin-left:4px">Edit</button>
     </div>`;
   });
 
@@ -1051,29 +1069,96 @@ async function logAttendance() {
 }
 
 // ── COMPETITION MODAL ──────────────────────────────────
-function openCompModal() {
-  document.getElementById('c-date').value = todayISO();
-  document.getElementById('c-event').value = '';
-  document.getElementById('c-div').value = '';
-  document.getElementById('c-matches-won').value = '';
-  document.getElementById('c-matches-lost').value = '';
+function populateDivisionSuggestions() {
+  const dl = document.getElementById('comp-division-suggestions');
+  if (!dl) return;
+  const seen = new Set();
+  const options = [];
+  STANDARD_COMP_DIVISIONS.concat(comps.map(c => c.div)).forEach(raw => {
+    const val = (raw || '').trim();
+    if (!val || seen.has(val)) return;
+    seen.add(val);
+    options.push(val);
+  });
+  dl.innerHTML = options.map(val => `<option value="${escAttr(val)}"></option>`).join('');
+}
+
+function openCompModal(compId = null) {
+  const existing = compId ? comps.find(c => c.id === compId) : null;
+  editingCompId = existing ? existing.id : null;
+
+  const titleEl = document.getElementById('comp-modal-title');
+  if (titleEl) titleEl.textContent = existing ? 'Edit Competition Result' : 'Add Competition Result';
+
   const sel = document.getElementById('c-athlete'); sel.innerHTML = '';
-  athletes.forEach(a => { sel.innerHTML += `<option value="${a.id}">${a.first} ${a.last}</option>`; });
+  athletes.forEach(a => {
+    sel.innerHTML += `<option value="${escAttr(a.id)}">${esc(a.first + ' ' + a.last)}</option>`;
+  });
+  populateDivisionSuggestions();
+
+  if (existing) {
+    document.getElementById('c-event').value = existing.event || '';
+    document.getElementById('c-athlete').value = existing.athleteId || '';
+    document.getElementById('c-date').value = existing.date || todayISO();
+    document.getElementById('c-div').value = existing.div || '';
+    document.getElementById('c-place').value = existing.place || '1';
+    document.getElementById('c-matches-won').value = existing.matchesWon || '';
+    document.getElementById('c-matches-lost').value = existing.matchesLost || '';
+  } else {
+    document.getElementById('c-date').value = todayISO();
+    document.getElementById('c-event').value = '';
+    document.getElementById('c-div').value = '';
+    document.getElementById('c-place').value = '1';
+    document.getElementById('c-matches-won').value = '';
+    document.getElementById('c-matches-lost').value = '';
+  }
   openModal('comp-modal');
 }
 
-async function addComp() {
+async function saveComp() {
   const event = document.getElementById('c-event').value.trim();
   if (!event) { toast('Enter event name.'); return; }
   const athleteId = document.getElementById('c-athlete').value;
   const date = document.getElementById('c-date').value;
-  const div = document.getElementById('c-div').value || 'Open';
+  const div = document.getElementById('c-div').value.trim() || 'Open';
   const place = document.getElementById('c-place').value;
   const matchesWon = parseInt(document.getElementById('c-matches-won').value, 10) || 0;
   const matchesLost = parseInt(document.getElementById('c-matches-lost').value, 10) || 0;
-  const newComp = { id: newUUID(), event, athleteId, div, date, place, matchesWon, matchesLost };
   const a = athletes.find(x => x.id === athleteId);
 
+  if (editingCompId) {
+    const idx = comps.findIndex(c => c.id === editingCompId);
+    if (idx === -1) {
+      editingCompId = null;
+      closeModal('comp-modal');
+      return;
+    }
+    const priorComp = { ...comps[idx] };
+    const updatedComp = { ...priorComp, event, athleteId, div, date, place, matchesWon, matchesLost };
+    editingCompId = null;
+    closeModal('comp-modal');
+
+    await optimistic(
+      () => {
+        comps[idx] = updatedComp;
+        renderComp();
+        renderDashboard();
+        if (curAthId === athleteId || curAthId === priorComp.athleteId) renderProfile();
+        toast('Result updated');
+      },
+      () => dbUpdateComp(updatedComp),
+      () => {
+        comps[idx] = priorComp;
+        renderComp();
+        renderDashboard();
+        if (curAthId === athleteId || curAthId === priorComp.athleteId) renderProfile();
+      },
+      'Could not update competition result — please try again.'
+    );
+    return;
+  }
+
+  const newComp = { id: newUUID(), event, athleteId, div, date, place, matchesWon, matchesLost };
   closeModal('comp-modal');
 
   await optimistic(
@@ -1282,6 +1367,9 @@ document.addEventListener('click', function (e) {
   if (t.dataset.close) { closeModal(t.dataset.close); return; }
   if (t.classList.contains('modal-ov')) { t.style.display = 'none'; return; }
 
+  const editCompBtn = t.closest('[data-edit-comp]');
+  if (editCompBtn) { openCompModal(editCompBtn.dataset.editComp); return; }
+
   // Top-level buttons
   if (t.id === 'btn-add-athlete') { openAddModal(); return; }
   if (t.id === 'btn-log-att') { openAttModal(); return; }
@@ -1290,7 +1378,7 @@ document.addEventListener('click', function (e) {
   if (t.id === 'btn-promote') { promote(); return; }
   if (t.id === 'btn-save-athlete') { addAthlete(); return; }
   if (t.id === 'btn-save-att') { logAttendance(); return; }
-  if (t.id === 'btn-save-comp') { addComp(); return; }
+  if (t.id === 'btn-save-comp') { saveComp(); return; }
   if (t.id === 'btn-save-event') { addEvent(); return; }
   if (t.id === 'btn-save-note') { saveNote(); return; }
   if (t.id === 'btn-save-contact') { saveContact(); return; }

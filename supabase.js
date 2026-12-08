@@ -132,6 +132,22 @@ async function dbInsertComp(c) {
   if (error) throw error;
 }
 
+async function dbUpdateComp(c) {
+  const { error } = await db
+    .from('competition_results')
+    .update({
+      event_name: c.event,
+      athlete_id: c.athleteId,
+      division: c.div,
+      result_date: c.date,
+      place: c.place,
+      matches_won: c.matchesWon || 0,
+      matches_lost: c.matchesLost || 0,
+    })
+    .eq('id', c.id);
+  if (error) throw error;
+}
+
 // ── EVENT OPS ─────────────────────────────────────────────
 async function dbInsertEvent(ev) {
   const { error } = await db.from('events').insert({
