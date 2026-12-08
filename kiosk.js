@@ -592,7 +592,13 @@ async function handleConfirmYes() {
 
     closeConfirm();
 
-    if (status === 403) {
+    if (status === 403 && data && data.error === 'outside_window') {
+      showResult(
+        'error',
+        (typeof data.message === 'string' && data.message.trim()) ||
+          'Check-in is closed right now. Open Mon–Thu 5:45–7:30 PM · Sun 10:30 AM–12:30 PM.'
+      );
+    } else if (status === 403) {
       showResult('error', 'Please see your coach.');
     } else {
       showResult(

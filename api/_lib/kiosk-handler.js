@@ -135,6 +135,18 @@ function createKioskHandler(deps = {}) {
             return;
           }
 
+          if (message.startsWith('OUTSIDE_CHECKIN_WINDOW')) {
+            const match = /^OUTSIDE_CHECKIN_WINDOW:\s*(.+?)(?:\s*\([^)]+\))?\s*$/i.exec(message);
+            const detail = match && match[1] ? match[1].trim().replace(/\.+$/, '') : '';
+            sendJson(res, 403, {
+              error: 'outside_window',
+              message: detail
+                ? `${detail}.`
+                : 'Check-in is closed right now. Open Mon–Thu 5:45–7:30 PM · Sun 10:30 AM–12:30 PM.',
+            });
+            return;
+          }
+
           console.error('kiosk check-in failed:', error.code || 'rpc_error');
           sendJson(res, 502, { error: 'server_error' });
           return;
